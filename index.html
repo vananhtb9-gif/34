@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bé Vui Học Số 8</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(180deg, #b3e5fc, #e1f5fe);
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            text-align: center;
+        }
+        #game-container {
+            background: white;
+            border-radius: 25px;
+            padding: 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+            max-width: 400px;
+            width: 100%;
+            border: 5px solid #ffeb3b;
+            position: relative;
+        }
+        h2 { color: #e91e63; font-size: 24px; margin-top: 5px; }
+        .timer {
+            font-size: 20px;
+            background: #ff9800;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: inline-block;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .question-text { font-size: 20px; font-weight: bold; color: #333; margin: 15px 0; }
+        .visual-area {
+            font-size: 50px;
+            background: #f1f8e9;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 2px dashed #8bc34a;
+        }
+        .btn-audio {
+            background: #2196f3;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 15px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        .options-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .option-btn {
+            background: #fff;
+            border: 3px solid #4caf50;
+            padding: 15px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #2e7d32;
+        }
+        .option-btn:active { transform: scale(0.95); }
+        .result-screen { display: none; }
+        .restart-btn {
+            background: #e91e63;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Màn hình chơi game -->
+    <div id="quiz-screen">
+        <div id="timer" class="timer">⏱️ 30s</div>
+        <h2 id="question-number">Câu hỏi 1</h2>
+        <button class="btn-audio" onclick="speakQuestion()">🔊 Nghe lại câu hỏi</button>
+        <div id="question-text" class="question-text">Đang tải...</div>
+        <div id="visual-area" class="visual-area">🐰🐰🐰</div>
+        
+        <div class="options-container">
+            <button class="option-btn" onclick="checkAnswer(0)" id="opt0">Đáp án A</button>
+            <button class="option-btn" onclick="checkAnswer(1)" id="opt1">Đáp án B</button>
+            <button class="option-btn" onclick="checkAnswer(2)" id="opt2">Đáp án C</button>
+        </div>
+    </div>
+
+    <!-- Màn hình tổng kết -->
+    <div id="result-screen" class="result-screen">
+        <h2>🎉 KẾT QUẢ CỦA BÉ 🎉</h2>
+        <div id="star-rating" style="font-size: 40px; margin: 20px 0;">⭐⭐⭐⭐⭐</div>
+        <div id="score-text" class="question-text" style="font-size: 24px;">Bé đúng 0/5 câu!</div>
+        <button class="restart-btn" onclick="restartGame()">🔁 CHƠI LẠI</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "Bé hãy đếm xem có bao nhiêu chú thỏ trên bãi cỏ nhé?", visual: "🐰🐰🐰🐰🐰🐰🐰🐰", opts: ["Sáu chú thỏ", "Bảy chú thỏ", "Tám chú thỏ"], correct: 2 },
+        { q: "Đâu là quả bóng có chữ số 8 hả bé?", visual: "🎈5  🎈8  🎈9", opts: ["Quả bóng số 5", "Quả bóng số 8", "Quả bóng số 9"], correct: 1 },
+        { q: "Bé hãy tìm xem giỏ trái cây nào có đúng 8 quả táo?", visual: "🌸x5  🍎x8  🎂x6", opts: ["Năm bông hoa", "Tám quả táo", "Sáu chiếc bánh"], correct: 1 },
+        { q: "Có bao nhiêu chú vịt đang bơi dưới hồ nước nhỉ?", visual: "🦆🦆🦆🦆🦆🦆🦆🦆", opts: ["Số bảy", "Số tám", "Số chín"], correct: 1 },
+        { q: "Toa tàu nào đang chở chữ số 8 đáng yêu nào?", visual: "🚂 [8] [6] [7]", opts: ["Toa tàu số tám", "Toa tàu số sáu", "Toa tàu số bảy"], correct: 0 }
+    ];
+
+    let currentQ = 0;
+    let score = 0;
+    let timeLeft = 30;
+    let timerInterval;
+
+    function startGame() {
+        currentQ = 0;
+        score = 0;
+        document.getElementById("quiz-screen").style.display = "block";
+        document.getElementById("result-screen").style.display = "none";
+        showQuestion();
+    }
+
+    function showQuestion() {
+        if(currentQ >= questions.length) {
+            endGame();
+            return;
+        }
+        
+        timeLeft = 30;
+        document.getElementById("timer").innerText = `⏱️ ${timeLeft}s`;
+        clearInterval(timerInterval);
+        timerInterval = setInterval(updateTimer, 1000);
+
+        let data = questions[currentQ];
+        document.getElementById("question-number").innerText = `Câu hỏi ${currentQ + 1}/5`;
+        document.getElementById("question-text").innerText = data.q;
+        document.getElementById("visual-area").innerText = data.visual;
+        
+        for(let i=0; i<3; i++) {
+            document.getElementById(`opt${i}`).innerText = data.opts[i];
+        }
+
+        speakQuestion();
+    }
+
+    function updateTimer() {
+        timeLeft--;
+        document.getElementById("timer").innerText = `⏱️ ${timeLeft}s`;
+        if(timeLeft <= 0) {
+            clearInterval(timerInterval);
+            speak("Hết giờ rồi! Chúng mình sang câu tiếp theo nhé.");
+            setTimeout(() => { currentQ++; showQuestion(); }, 2500);
+        }
+    }
+
+    function speak(text) {
+        window.speechSynthesis.cancel();
+        let utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'vi-VN';
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function speakQuestion() {
+        let data = questions[currentQ];
+        speak(`${data.q}. Đáp án A: ${data.opts[0]}. Đáp án B: ${data.opts[1]}. Đáp án C: ${data.opts[2]}`);
+    }
+
+    function checkAnswer(selected) {
+        clearInterval(timerInterval);
+        let correct = questions[currentQ].correct;
+        if(selected === correct) {
+            score++;
+            speak("Ồ, bé giỏi quá! Chính xác rồi!");
+        } else {
+            speak(`Chưa chính xác rồi! Đáp án đúng là ${questions[currentQ].opts[correct]}`);
+        }
+        
+        setTimeout(() => {
+            currentQ++;
+            showQuestion();
+        }, 2500);
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        document.getElementById("quiz-screen").style.display = "none";
+        document.getElementById("result-screen").style.display = "block";
+        
+        document.getElementById("score-text").innerText = `Bé đã trả lời đúng ${score}/5 câu hỏi!`;
+        
+        let stars = "";
+        let txt = "";
+        if(score === 5) { stars = "⭐⭐⭐⭐🌟"; txt = "Xuất sắc quá! Bé là thiên tài số 8 đấy!"; }
+        else if(score >= 3) { stars = "⭐⭐⭐⭐"; txt = "Tuyệt vời! Bé học rất tốt!"; }
+        else { stars = "⭐⭐⭐"; txt = "Bé gần làm được rồi, chúng mình cùng chơi lại nhé!"; }
+        
+        document.getElementById("star-rating").innerText = stars;
+        speak("Chúc mừng bé đã hoàn thành trò chơi! " + txt);
+    }
+
+    function restartGame() {
+        startGame();
+    }
+
+    // Tự động chạy khi mở trang
+    window.onload = startGame;
+</script>
+
+</body>
+</html>
